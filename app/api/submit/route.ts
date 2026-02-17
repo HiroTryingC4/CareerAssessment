@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { sql } from '@vercel/postgres';
+import { neon } from '@neondatabase/serverless';
 import { localStore } from '@/lib/localStore';
 
 export async function POST(request: Request) {
@@ -7,7 +7,7 @@ export async function POST(request: Request) {
     const { name, yearLevel, answers, topCareer, topScore, allScores } = await request.json();
 
     // Check if database is configured
-    if (!process.env.POSTGRES_URL) {
+    if (!process.env.DATABASE_URL) {
       // In local development without database, use in-memory storage
       localStore.addAssessment({
         name,
@@ -20,6 +20,8 @@ export async function POST(request: Request) {
       console.log('Local mode: Assessment submitted by', name, yearLevel, 'Result:', topCareer);
       return NextResponse.json({ success: true, local: true });
     }
+
+    const sql = neon(process.env.DATABASE_URL);
 
     // Create table if it doesn't exist
     await sql`

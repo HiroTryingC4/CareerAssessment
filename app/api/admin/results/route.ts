@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { sql } from '@vercel/postgres';
+import { neon } from '@neondatabase/serverless';
 import { localStore } from '@/lib/localStore';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     }
 
     // Check if database is configured
-    if (!process.env.POSTGRES_URL) {
+    if (!process.env.DATABASE_URL) {
       // Use in-memory storage for local development
       const assessments = localStore.getAssessments();
       const statistics = localStore.getStatistics();
@@ -31,8 +31,24 @@ export async function GET(request: Request) {
       });
     }
 
+    const sql = neon(process.env.DATABASE_URL);
+
+    // Create table if it doesn't exist (in case admin is accessed before any submissions)
+    await sql`
+      CREATE TABLE IF NOT EXISTS assessments (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        year_level VARCHAR(50) NOT NULL,
+        answers JSONB NOT NULL,
+        top_career VARCHAR(255) NOT NULL,
+        top_score INTEGER NOT NULL,
+        all_scores JSONB NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `;
+
     // Get all assessments
-    const { rows } = await sql`
+    const rows = await sql`
       SELECT id, name, year_level, top_career, top_score, all_scores, created_at
       FROM assessments
       ORDER BY created_at DESC
