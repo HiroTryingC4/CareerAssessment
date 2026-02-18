@@ -32,6 +32,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [isLocalMode, setIsLocalMode] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   // Auto-refresh data every 5 minutes when authenticated
   useEffect(() => {
@@ -88,6 +89,37 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       console.error('Failed to refresh data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (!password) return;
+    
+    setLoading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/admin/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      });
+      
+      if (response.ok) {
+        // Clear local state
+        setAssessments([]);
+        setStatistics([]);
+        setYearStatistics([]);
+        setTotalAssessments(0);
+        setShowResetConfirm(false);
+        // Refresh to confirm
+        await handleRefresh();
+      } else {
+        setError('Failed to reset data');
+      }
+    } catch (err) {
+      setError('Failed to reset data');
     } finally {
       setLoading(false);
     }
@@ -183,7 +215,14 @@ export default function AdminDashboard() {
                 className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-5 py-3 rounded-xl hover:shadow-xl transform hover:scale-105 transition duration-300 text-sm font-bold disabled:opacity-50 flex items-center gap-2"
               >
                 <span className={loading ? 'animate-spin' : ''}>↻</span>
-                {loading ? 'Refreshing...' : 'Refresh Now'}
+                {loading ? 'Refreshing...' : 'Refresh'}
+              </button>
+              <button
+                onClick={() => setShowResetConfirm(true)}
+                disabled={loading}
+                className="bg-gradient-to-r from-red-600 to-red-700 text-white px-5 py-3 rounded-xl hover:shadow-xl transform hover:scale-105 transition duration-300 text-sm font-bold disabled:opacity-50 flex items-center gap-2"
+              >
+                🗑️ Reset All Data
               </button>
             </div>
           </div>
@@ -377,6 +416,45 @@ export default function AdminDashboard() {
             </div>
           )}
         </div>
+
+        {/* Reset Confirmation Modal */}
+        {showResetConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="glass-effect rounded-3xl shadow-2xl p-8 max-w-md w-full animate-fadeIn">
+              <div className="text-center mb-6">
+                <div className="text-6xl mb-4">⚠️</div>
+                <h3 className="text-2xl font-bold text-gray-800 mb-2">Reset All Data?</h3>
+                <p className="text-gray-600">
+                  This will permanently delete all {totalAssessments} assessment{totalAssessments !== 1 ? 's' : ''} and reset analytics to zero. This action cannot be undone.
+                </p>
+              </div>
+              {error && (
+                <div className="bg-red-50 border-2 border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4">
+                  {error}
+                </div>
+              )}
+              <div className="flex gap-4">
+                <button
+                  onClick={() => {
+                    setShowResetConfirm(false);
+                    setError('');
+                  }}
+                  disabled={loading}
+                  className="flex-1 bg-gray-200 text-gray-800 font-bold py-3 px-6 rounded-xl hover:bg-gray-300 transition duration-300 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleReset}
+                  disabled={loading}
+                  className="flex-1 bg-gradient-to-r from-red-600 to-red-700 text-white font-bold py-3 px-6 rounded-xl hover:shadow-xl transform hover:scale-105 transition duration-300 disabled:opacity-50"
+                >
+                  {loading ? 'Resetting...' : 'Yes, Reset All'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
